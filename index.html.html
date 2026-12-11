@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Семейный конструктор кэшбэка 4 банков РК — Муж + Жена</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .drag-over {
+      border-style: dashed !important;
+      background-color: #ecfdf5 !important;
+      transform: scale(1.005);
+    }
+    .dragging {
+      opacity: 0.45;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Уведомление (Toast) -->
+  <div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-medium border border-slate-700 max-w-md ml-auto">
+      <span id="toast-icon" class="text-emerald-400 text-lg shrink-0">✓</span>
+      <span id="toast-message" class="leading-snug">Готово</span>
+    </div>
+  </div>
+
+  <!-- Верхняя панель навигации и управления -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
+        
+        <!-- Логотип и заголовок -->
+        <div class="flex items-start sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-black text-lg shadow-xs">₸</span>
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+                Семейный конструктор кэшбэка РК
+              </h1>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                👨 Муж + 👩 Жена • 18 слотов
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5 hidden sm:block">
+              Умное распределение категорий между 8 картами семьи с жёстким контролем дублей (макс. 4 совпадения)
+            </p>
+          </div>
+        </div>
+
+        <!-- Счетчики + Фильтр + Кнопки -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          
+          <!-- Индикатор слотов -->
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+            <span class="text-slate-500">Слоты:</span>
+            <span class="font-bold text-indigo-700" title="Слоты Мужа">👨 <span id="husband-slots-badge">10/10</span></span>
+            <span class="text-slate-300">+</span>
+            <span class="font-bold text-rose-600" title="Слоты Жены">👩 <span id="wife-slots-badge">8/8</span></span>
+            <span class="text-slate-300">=</span>
+            <span class="font-extrabold text-slate-900" id="total-slots-badge">18/18</span>
+          </div>
+
+          <!-- Индикатор совпадений -->
+          <div id="overlap-counter-box" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors bg-emerald-50 border-emerald-200 text-emerald-800">
+            <span id="overlap-counter-icon">🛡️</span>
+            <span>Совпадения: <span id="overlap-count-val">0</span> / 4</span>
+          </div>
+
+          <!-- Переключатель строгого режима (0 совпадений vs до 4) -->
+          <label class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 cursor-pointer select-none text-xs font-medium text-slate-700" title="Если включить, выбрать категорию супруга будет нельзя (0 совпадений)">
+            <input type="checkbox" id="strict-unique-toggle" onchange="toggleStrictUniqueMode(this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5 cursor-pointer" />
+            <span>Только уникальные (0 совп.)</span>
+          </label>
+
+          <!-- Кнопки действий -->
+          <button onclick="applyOptimalFamilyPreset()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+            <span>✨</span>
+            <span>Семейный пресет</span>
+          </button>
+          <button onclick="copyFamilyCheatSheet()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+            <span>📋</span>
+            <span>Скопировать шпаргалку</span>
+          </button>
+          <button onclick="clearAllFamilySelections()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-xs font-medium transition cursor-pointer">
+            Очистить
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-8">
+
+    <!-- БЛОК 1: ЕДИНАЯ СЕМЕЙНАЯ ТАБЛИЦА + КАЛЬКУЛЯТОР ВЫГОДЫ -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      
+      <!-- Единая семейная таблица (8 колонок) -->
+      <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/70">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <span>🧭</span>
+              <span>Единая семейная таблица: Чьей картой платить в этом месяце</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Отсортировано по максимальной выгоде (от 20% до базовых 2%). Показывает владельца карты и совпадения
+            </p>
+          </div>
+          <div class="flex items-center gap-2 text-xs shrink-0">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">👨 Муж</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-rose-50 text-rose-700 border border-rose-200">👩 Жена</span>
+          </div>
+        </div>
+
+        <!-- Инфо-панель о внутренних дублях (если внутри одного человека выбрали одну и ту же рубрику) -->
+        <div id="internal-dup-warning" class="hidden mx-5 mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2">
+          <span class="text-sm">🚨</span>
+          <div>
+            <p class="font-bold">Внимание: дубль внутри одного портфеля!</p>
+            <p id="internal-dup-text" class="mt-0.5"></p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar flex-1">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/40">
+                <th class="py-3 px-5">Категория расходов</th>
+                <th class="py-3 px-4">Чья карта</th>
+                <th class="py-3 px-4">Банк</th>
+                <th class="py-3 px-4 text-center">Кэшбэк</th>
+                <th class="py-3 px-5 text-right">Режим</th>
+              </tr>
+            </thead>
+            <tbody id="family-summary-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Рендерится из JS -->
+            </tbody>
+            <tfoot>
+              <tr class="bg-gradient-to-r from-slate-900 to-emerald-950 text-white">
+                <td class="py-3.5 px-5 font-bold text-xs sm:text-sm">
+                  ⭐ Все остальные покупки (вне списка)
+                </td>
+                <td class="py-3.5 px-4">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+                    👨 Карта Мужа
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-xs sm:text-sm font-semibold text-emerald-200">
+                  Alatau City Bank Premium
+                </td>
+                <td class="py-3.5 px-4 text-center">
+                  <span class="font-black text-base text-emerald-400">2%</span>
+                </td>
+                <td class="py-3.5 px-5 text-right text-xs text-slate-300">
+                  Основная карта семьи (до 40 000 ₸)
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Правая колонка: Прогноз семейного кэшбэка за месяц (4 колонки) -->
+      <div class="xl:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <span>🧮</span>
+              <span>Семейный прогноз кэшбэка</span>
+            </h3>
+            <button onclick="resetSpendsToDefault()" class="text-xs text-emerald-600 hover:text-emerald-700 font-semibold cursor-pointer">
+              Сбросить суммы
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">
+            Укажите планируемые траты семьи (₸) по активным рубрикам:
+          </p>
+
+          <div id="family-calc-inputs" class="space-y-2 max-h-[340px] overflow-y-auto pr-1 custom-scrollbar">
+            <!-- Поля ввода сумм -->
+          </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-slate-100 bg-emerald-50/80 -mx-5 -mb-5 px-5 py-4 rounded-b-2xl">
+          <div class="flex items-center justify-between text-xs text-slate-600 mb-1">
+            <span>Общие траты семьи по карте:</span>
+            <span id="calc-total-spend" class="font-bold text-slate-800">0 ₸</span>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+            <span>Вклад портфелей:</span>
+            <span>
+              <strong class="text-indigo-700" id="calc-husband-bonus">👨 0 ₸</strong> • 
+              <strong class="text-rose-600" id="calc-wife-bonus">👩 0 ₸</strong>
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between pt-2 border-t border-emerald-200/60">
+            <span class="text-sm font-extrabold text-slate-900">Итого вернётся в семью:</span>
+            <span id="calc-total-cashback" class="text-2xl font-black text-emerald-600">+0 ₸</span>
+          </div>
+          <p id="calc-cap-note" class="hidden text-[11px] text-amber-700 mt-1.5 font-medium">
+            ⚠️ Учтён лимит Alatau City Bank Мужа (макс. 40 000 ₸/мес).
+          </p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- БЛОК 2: ПЕРЕКЛЮЧАТЕЛЬ ВКЛАДОК ДЛЯ МОБИЛЬНЫХ + 2-КОЛОНОЧНЫЙ КОНСТРУКТОР -->
+    <section>
+      <!-- Мобильные табы (видны только на экранах < lg) -->
+      <div class="flex lg:hidden bg-slate-200/80 p-1 rounded-2xl mb-4">
+        <button id="mobile-tab-husband" onclick="switchMobileTab('husband')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-white text-indigo-700 shadow-xs cursor-pointer">
+          👨 Портфель Мужа (<span id="mob-husband-count">10/10</span>)
+        </button>
+        <button id="mobile-tab-wife" onclick="switchMobileTab('wife')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition text-slate-600 cursor-pointer">
+          👩 Портфель Жены (<span id="mob-wife-count">8/8</span>)
+        </button>
+      </div>
+
+      <!-- Две колонки на десктопе -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        
+        <!-- КОЛОНКА 1: ПОРТФЕЛЬ МУЖА -->
+        <div id="column-husband" class="space-y-5">
+          <div class="bg-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xl">👨</span>
+                <h2 class="text-lg font-extrabold tracking-tight">Портфель Мужа (Аманбек)</h2>
+              </div>
+              <p class="text-xs text-indigo-200 mt-1">
+                Зарплатные Alatau (4 слота, база 2%) и БЦК (2 слота + авто 10%), Forte (2), Bereke (2)
+              </p>
+            </div>
+            <div class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-right shrink-0">
+              <div class="text-[11px] uppercase tracking-wider text-indigo-200 font-semibold">Выбрано слотов</div>
+              <div class="text-lg font-black text-white" id="col-husband-counter">10 / 10</div>
+            </div>
+          </div>
+
+          <div id="banks-container-husband" class="space-y-5">
+            <!-- 4 карточки банков Мужа -->
+          </div>
+        </div>
+
+        <!-- КОЛОНКА 2: ПОРТФЕЛЬ ЖЕНЫ -->
+        <div id="column-wife" class="hidden lg:block space-y-5">
+          <div class="bg-rose-950 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xl">👩</span>
+                <h2 class="text-lg font-extrabold tracking-tight">Портфель Жены (Не зарплатные)</h2>
+              </div>
+              <p class="text-xs text-rose-200 mt-1">
+                Бесплатные карты 4 банков: по 2 слота в каждом (без автобонусов БЦК 10%)
+              </p>
+            </div>
+            <div class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-right shrink-0">
+              <div class="text-[11px] uppercase tracking-wider text-rose-200 font-semibold">Выбрано слотов</div>
+              <div class="text-lg font-black text-white" id="col-wife-counter">8 / 8</div>
+            </div>
+          </div>
+
+          <div id="banks-container-wife" class="space-y-5">
+            <!-- 4 карточки банков Жены -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. КОНФИГУРАЦИЯ БАНКОВ, КАТЕГОРИЙ И СМЫСЛОВЫХ ГРУПП
+    // =========================================================================
+    const NORM_GROUPS = {
+      kids: { label: 'Товары для детей', defaultSpend: 45000 },
+      utilities: { label: 'Коммунальные услуги, Интернет и ТВ', defaultSpend: 48000 },
+      transport: { label: 'Детские сады, транспорт и парковки', defaultSpend: 7000 },
+      supermarkets: { label: 'Супермаркеты и продукты', defaultSpend: 90000 },
+      taxi: { label: 'Такси', defaultSpend: 18000 },
+      fitness: { label: 'Спорт и фитнес', defaultSpend: 15000 },
+      beauty: { label: 'Косметика и красота', defaultSpend: 18000 },
+      marketplaces: { label: 'Маркетплейсы (WB, Ozon, Temu, Ali)', defaultSpend: 30000 },
+      pharmacy: { label: 'Аптеки', defaultSpend: 15000 },
+      optics: { label: 'Оптика', defaultSpend: 0 },
+      cafe: { label: 'Кафе и рестораны', defaultSpend: 25000 },
+      azs: { label: 'АЗС (Топливо)', defaultSpend: 30000 },
+      clothes: { label: 'Одежда и обувь', defaultSpend: 25000 },
+      education: { label: 'Образование', defaultSpend: 15000 },
+      travel: { label: 'Путешествия и туризм', defaultSpend: 0 },
+      media: { label: 'Цифровые подписки и кино', defaultSpend: 6000 },
+      games: { label: 'Игры и гейминг', defaultSpend: 0 },
+      ai_subs: { label: 'ИИ-подписки (ChatGPT, Claude, Perplexity)', defaultSpend: 10500 },
+      goldapple: { label: 'Золотое Яблоко', defaultSpend: 15000 },
+      fortemarket: { label: 'Forte Market', defaultSpend: 0 },
+      furniture: { label: 'Мебель', defaultSpend: 0 },
+      repair: { label: 'Ремонт дома', defaultSpend: 0 },
+      gifts: { label: 'Подарки (цветы, сувениры)', defaultSpend: 15000 },
+      dental: { label: 'Стоматология', defaultSpend: 0 },
+      appliances: { label: 'Бытовая техника', defaultSpend: 0 },
+      all_extra: { label: 'Все покупки (доп. слот)', defaultSpend: 0 }
+    };
+
+    // Единый справочник категорий по каждому банку
+    const BANK_CATALOGS = {
+      alatau: {
+        name: 'Alatau City Bank',
+        theme: {
+          headerHusband: 'bg-gradient-to-r from-slate-900 to-emerald-900',
+          headerWife: 'bg-gradient-to-r from-slate-800 to-teal-800',
+          accentBg: 'bg-emerald-50',
+          accentBorder: 'border-emerald-300',
+          accentText: 'text-emerald-800',
+          checkBg: 'bg-emerald-600',
+          pillBg: 'bg-emerald-100 text-emerald-800 border-emerald-200'
+        },
+        categories: [
+          { code: 'kids', name: 'Товары для детей', rate: 20, normKey: 'kids' },
+          { code: 'cinema', name: 'Онлайн кино и музыка', rate: 15, normKey: 'media' },
+          { code: 'taxi', name: 'Такси', rate: 7, normKey: 'taxi' },
+          { code: 'azs', name: 'АЗС', rate: 5, normKey: 'azs' },
+          { code: 'furniture', name: 'Мебель', rate: 5, normKey: 'furniture' },
+          { code: 'fitness', name: 'Фитнес и спа', rate: 5, normKey: 'fitness' },
+          { code: 'edu', name: 'Образование', rate: 5, normKey: 'education' },
+          { code: 'beauty', name: 'Салоны красоты и косметика', rate: 5, normKey: 'beauty' },
+          { code: 'super', name: 'Супермаркеты', rate: 3, normKey: 'supermarkets' },
+          { code: 'market', name: 'Онлайн маркетплейсы', rate: 3, normKey: 'marketplaces' },
+          { code: 'games', name: 'Игровые сервисы', rate: 3, normKey: 'games' },
+          { code: 'clothes', name: 'Одежда и обувь', rate: 3, normKey: 'clothes' },
+          { code: 'cafe', name: 'Кафе и рестораны', rate: 3, normKey: 'cafe' },
+          { code: 'travel', name: 'Путешествия', rate: 3, normKey: 'travel' },
+          { code: 'pharmacy', name: 'Аптеки', rate: 3, normKey: 'pharmacy' }
+        ]
+      },
+      bcc: {
+        name: 'Банк ЦентрКредит (БЦК)',
+        theme: {
+          headerHusband: 'bg-gradient-to-r from-emerald-800 to-green-700',
+          headerWife: 'bg-gradient-to-r from-green-800 to-emerald-700',
+          accentBg: 'bg-green-50',
+          accentBorder: 'border-green-300',
+          accentText: 'text-green-800',
+          checkBg: 'bg-green-600',
+          pillBg: 'bg-green-100 text-green-800 border-green-200'
+        },
+        categories: [
+          { code: 'repair', name: 'Ремонт дома', rate: 6, normKey: 'repair' },
+          { code: 'super', name: 'Продукты и супермаркеты', rate: 5, normKey: 'supermarkets' },
+          { code: 'cafe', name: 'Кафе и рестораны', rate: 5, normKey: 'cafe' },
+          { code: 'azs', name: 'АЗС', rate: 5, normKey: 'azs' },
+          { code: 'clothes', name: 'Одежда и обувь', rate: 5, normKey: 'clothes' },
+          { code: 'pharmacy', name: 'Аптеки, оптики', rate: 5, normKey: 'pharmacy' },
+          { code: 'all', name: 'Все покупки', rate: 1, normKey: 'all_extra' }
+        ]
+      },
+      forte: {
+        name: 'Forte Bank',
+        theme: {
+          headerHusband: 'bg-gradient-to-r from-rose-900 to-pink-800',
+          headerWife: 'bg-gradient-to-r from-pink-900 to-rose-800',
+          accentBg: 'bg-rose-50',
+          accentBorder: 'border-rose-300',
+          accentText: 'text-rose-800',
+          checkBg: 'bg-rose-700',
+          pillBg: 'bg-rose-100 text-rose-800 border-rose-200'
+        },
+        categories: [
+          { code: 'market', name: 'Forte Market', rate: 20, normKey: 'fortemarket' },
+          { code: 'goldapple', name: 'Золотое Яблоко', rate: 10, normKey: 'goldapple' },
+          { code: 'games', name: 'Геймерам', rate: 7, normKey: 'games' },
+          { code: 'digital', name: 'Apple, Google, Netflix', rate: 7, normKey: 'media' },
+          { code: 'ai', name: 'ChatGPT, Claude, Perplexity', rate: 7, normKey: 'ai_subs' },
+          { code: 'taxi', name: 'Яндекс такси', rate: 5, normKey: 'taxi' },
+          { code: 'sport', name: 'Спорт / Фитнес', rate: 5, normKey: 'fitness' },
+          { code: 'cafe', name: 'Кафе и рестораны', rate: 5, normKey: 'cafe' },
+          { code: 'mp', name: 'Temu, Wildberries, Ozon, Aliexpress', rate: 5, normKey: 'marketplaces' }
+        ]
+      },
+      bereke: {
+        name: 'Bereke Bank',
+        theme: {
+          headerHusband: 'bg-gradient-to-r from-teal-800 to-cyan-800',
+          headerWife: 'bg-gradient-to-r from-cyan-800 to-teal-800',
+          accentBg: 'bg-teal-50',
+          accentBorder: 'border-teal-300',
+          accentText: 'text-teal-800',
+          checkBg: 'bg-teal-600',
+          pillBg: 'bg-teal-100 text-teal-800 border-teal-200'
+        },
+        categories: [
+          { code: 'gifts', name: 'Подарки (цветы, сувениры)', rate: 20, normKey: 'gifts' },
+          { code: 'edu', name: 'Образование', rate: 4, normKey: 'education' },
+          { code: 'dental', name: 'Стоматология', rate: 4, normKey: 'dental' },
+          { code: 'appliances', name: 'Бытовая техника', rate: 4, normKey: 'appliances' },
+          { code: 'optics', name: 'Оптика', rate: 4, normKey: 'optics' },
+          { code: 'taxi', name: 'Такси', rate: 4, normKey: 'taxi' },
+          { code: 'cosmetics', name: 'Косметика', rate: 4, normKey: 'beauty' },
+          { code: 'tourism', name: 'Туризм', rate: 4, normKey: 'travel' },
+          { code: 'super', name: 'Супермаркеты', rate: 3, normKey: 'supermarkets' }
+        ]
+      }
+    };
+
+    // Конфигурация портфелей Мужа и Жены
+    const OWNERS_CONFIG = {
+      husband: {
+        id: 'husband',
+        label: 'Муж',
+        badge: '👨 Муж',
+        banks: {
+          alatau: {
+            limit: 4,
+            subtitle: 'Зарплатная • Premium • База 2% (до 40 000 ₸)',
+            baseRate: 2,
+            autoCategories: []
+          },
+          bcc: {
+            limit: 2,
+            subtitle: '#bccpay • Зарплатная • База 1%',
+            baseRate: 1,
+            autoCategories: [
+              { code: 'auto_utils', name: 'Коммунальные услуги, Интернет и ТВ', rate: 10, normKey: 'utilities' },
+              { code: 'auto_trans', name: 'Детские сады, транспорт и парковки', rate: 10, normKey: 'transport' }
+            ]
+          },
+          forte: {
+            limit: 2,
+            subtitle: 'Forte Blue • База 0,5%',
+            baseRate: 0.5,
+            autoCategories: []
+          },
+          bereke: {
+            limit: 2,
+            subtitle: 'B-Bonus • База 1%',
+            baseRate: 1,
+            autoCategories: []
+          }
+        }
+      },
+      wife: {
+        id: 'wife',
+        label: 'Жена',
+        badge: '👩 Жена',
+        banks: {
+          alatau: {
+            limit: 2,
+            subtitle: 'Не зарплатная • 2 слота выбора',
+            baseRate: 1,
+            autoCategories: []
+          },
+          bcc: {
+            limit: 2,
+            subtitle: '#bccpay • Не зарплатная (без авто 10%)',
+            baseRate: 1,
+            autoCategories: []
+          },
+          forte: {
+            limit: 2,
+            subtitle: 'Forte Blue • Не зарплатная',
+            baseRate: 0.5,
+            autoCategories: []
+          },
+          bereke: {
+            limit: 2,
+            subtitle: 'B-Bonus • Не зарплатная',
+            baseRate: 1,
+            autoCategories: []
+          }
+        }
+      }
+    };
+
+    // Оптимальный семейный пресет (10 у Мужа + 8 уникальных у Жены = 0 совпадений, 18 уникальных рубрик!)
+    const OPTIMAL_FAMILY_PRESET = {
+      husband: {
+        alatau: ['kids', 'azs', 'beauty', 'market'],
+        bcc: ['super', 'pharmacy'],
+        forte: ['cafe', 'sport'],
+        bereke: ['gifts', 'dental']
+      },
+      wife: {
+        alatau: ['taxi', 'furniture'],
+        bcc: ['repair', 'clothes'],
+        forte: ['goldapple', 'ai'],
+        bereke: ['appliances', 'edu']
+      }
+    };
+
+    const MAX_ALLOWED_OVERLAPS = 4;
+    const STORAGE_KEY = 'kz_family_cashback_v2';
+    const SPEND_STORAGE_KEY = 'kz_family_spends_v2';
+    const STRICT_MODE_KEY = 'kz_family_strict_mode_v2';
+
+    // Состояние приложения
+    let state = {
+      husband: { alatau: [], bcc: [], forte: [], bereke: [] },
+      wife: { alatau: [], bcc: [], forte: [], bereke: [] }
+    };
+    let spends = {};
+    let strictUniqueMode = false;
+    let activeMobileTab = 'husband';
+    let draggedItem = null;
+
+    // =========================================================================
+    // 2. ИНИЦИАЛИЗАЦИЯ И LOCALSTORAGE
+    // =========================================================================
+    function initApp() {
+      try {
+        const savedState = localStorage.getItem(STORAGE_KEY);
+        if (savedState) {
+          const parsed = JSON.parse(savedState);
+          ['husband', 'wife'].forEach(owner => {
+            Object.keys(BANK_CATALOGS).forEach(bankId => {
+              const limit = OWNERS_CONFIG[owner].banks[bankId].limit;
+              const validCodes = new Set(BANK_CATALOGS[bankId].categories.map(c => c.code));
+              if (parsed[owner] && Array.isArray(parsed[owner][bankId])) {
+                state[owner][bankId] = parsed[owner][bankId]
+                  .filter(code => validCodes.has(code))
+                  .slice(0, limit);
+              }
+            });
+          });
+        } else {
+          state = JSON.parse(JSON.stringify(OPTIMAL_FAMILY_PRESET));
+          saveState();
+        }
+
+        const savedSpends = localStorage.getItem(SPEND_STORAGE_KEY);
+        if (savedSpends) {
+          spends = JSON.parse(savedSpends);
+        } else {
+          initDefaultSpends();
+        }
+
+        const savedStrict = localStorage.getItem(STRICT_MODE_KEY);
+        if (savedStrict !== null) {
+          strictUniqueMode = savedStrict === 'true';
+          document.getElementById('strict-unique-toggle').checked = strictUniqueMode;
+        }
+      } catch (e) {
+        console.error('Ошибка инициализации:', e);
+        state = JSON.parse(JSON.stringify(OPTIMAL_FAMILY_PRESET));
+        initDefaultSpends();
+      }
+
+      renderAll();
+    }
+
+    function initDefaultSpends() {
+      spends = { other_base: 50000 };
+      Object.keys(NORM_GROUPS).forEach(key => {
+        spends[key] = NORM_GROUPS[key].defaultSpend || 0;
+      });
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function saveSpends() {
+      try {
+        localStorage.setItem(SPEND_STORAGE_KEY, JSON.stringify(spends));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 3. АНАЛИЗ СМЫСЛОВЫХ ГРУПП И ПОДСЧЁТ СОВПАДЕНИЙ
+    // =========================================================================
+    function getOwnerSelectedItems(owner) {
+      const items = [];
+      const ownerBanks = OWNERS_CONFIG[owner].banks;
+
+      Object.keys(BANK_CATALOGS).forEach(bankId => {
+        const catalog = BANK_CATALOGS[bankId];
+        const bankCfg = ownerBanks[bankId];
+
+        // Авто-категории (например, БЦК 10% у мужа)
+        bankCfg.autoCategories.forEach(ac => {
+          items.push({
+            owner,
+            bankId,
+            bankName: catalog.name,
+            code: ac.code,
+            name: ac.name,
+            rate: ac.rate,
+            normKey: ac.normKey,
+            isAuto: true
+          });
+        });
+
+        // Выбранные пользователем категории
+        const selectedCodes = state[owner][bankId] || [];
+        selectedCodes.forEach(code => {
+          const cat = catalog.categories.find(c => c.code === code);
+          if (cat) {
+            items.push({
+              owner,
+              bankId,
+              bankName: catalog.name,
+              code: cat.code,
+              name: cat.name,
+              rate: cat.rate,
+              normKey: cat.normKey,
+              isAuto: false
+            });
+          }
+        });
+      });
+
+      return items;
+    }
+
+    function analyzeFamilyState() {
+      const husbandItems = getOwnerSelectedItems('husband');
+      const wifeItems = getOwnerSelectedItems('wife');
+
+      // Множества смысловых ключей (только для вручную выбранных слотов, чтобы считать лимит 4 совпадений)
+      const husbandManualNorms = new Set(husbandItems.filter(i => !i.isAuto).map(i => i.normKey));
+      const wifeManualNorms = new Set(wifeItems.filter(i => !i.isAuto).map(i => i.normKey));
+
+      // Совпадения между мужем и женой по ручным слотам
+      const overlappingNorms = new Set();
+      husbandManualNorms.forEach(norm => {
+        if (wifeManualNorms.has(norm)) {
+          overlappingNorms.add(norm);
+        }
+      });
+
+      // Проверка внутренних дублей (внутри портфеля одного человека)
+      const internalDuplicates = [];
+      ['husband', 'wife'].forEach(owner => {
+        const list = owner === 'husband' ? husbandItems : wifeItems;
+        const counts = {};
+        list.forEach(item => {
+          counts[item.normKey] = (counts[item.normKey] || 0) + 1;
+        });
+        Object.keys(counts).forEach(norm => {
+          if (counts[norm] > 1) {
+            internalDuplicates.push({
+              owner,
+              ownerLabel: OWNERS_CONFIG[owner].label,
+              normKey: norm,
+              label: NORM_GROUPS[norm]?.label || norm
+            });
+          }
+        });
+      });
+
+      // Объединённая матрица для итоговой таблицы
+      const allItems = [...husbandItems, ...wifeItems];
+      const groupedByNorm = {};
+
+      allItems.forEach(item => {
+        if (!groupedByNorm[item.normKey]) {
+          groupedByNorm[item.normKey] = [];
+        }
+        groupedByNorm[item.normKey].push(item);
+      });
+
+      const summaryRows = Object.keys(groupedByNorm).map(normKey => {
+        const entries = groupedByNorm[normKey];
+        // Сортируем по убыванию ставки, при равенстве приоритет у Мужа
+        entries.sort((a, b) => {
+          if (b.rate !== a.rate) return b.rate - a.rate;
+          return a.owner === 'husband' ? -1 : 1;
+        });
+
+        const best = entries[0];
+        const hasHusband = entries.some(e => e.owner === 'husband');
+        const hasWife = entries.some(e => e.owner === 'wife');
+        const isSharedBetweenSpouses = hasHusband && hasWife;
+
+        const displayName = entries.length > 1
+          ? (NORM_GROUPS[normKey]?.label || best.name)
+          : best.name;
+
+        return {
+          normKey,
+          displayName,
+          best,
+          entries,
+          hasHusband,
+          hasWife,
+          isSharedBetweenSpouses
+        };
+      });
+
+      // Сортируем строки сводной таблицы от максимального % к минимальному
+      summaryRows.sort((a, b) => {
+        if (b.best.rate !== a.best.rate) return b.best.rate - a.best.rate;
+        return a.displayName.localeCompare(b.displayName, 'ru');
+      });
+
+      return {
+        husbandItems,
+        wifeItems,
+        husbandManualNorms,
+        wifeManualNorms,
+        overlappingNorms,
+        overlapCount: overlappingNorms.size,
+        internalDuplicates,
+        summaryRows
+      };
+    }
+
+    // =========================================================================
+    // 4. ЛОГИКА ВЫБОРА КАТЕГОРИИ С ЖЁСТКИМ ПРАВИЛОМ ЛИМИТА СОВПАДЕНИЙ (4/4)
+    // =========================================================================
+    function toggleCategory(owner, bankId, code, elementToShake = null) {
+      const bankLimit = OWNERS_CONFIG[owner].banks[bankId].limit;
+      const currentList = state[owner][bankId] || [];
+      const existingIdx = currentList.indexOf(code);
+
+      // Если уже выбрана — снимаем без ограничений
+      if (existingIdx > -1) {
+        currentList.splice(existingIdx, 1);
+        state[owner][bankId] = currentList;
+        saveState();
+        renderAll();
+        return;
+      }
+
+      // Проверяем лимит слотов конкретного банка
+      if (currentList.length >= bankLimit) {
+        triggerShake(elementToShake);
+        showToast(`У ${OWNERS_CONFIG[owner].label === 'Муж' ? 'Мужа' : 'Жены'} в банке ${BANK_CATALOGS[bankId].name} максимум ${bankLimit} слота! Сначала снимите один.`, '⚠️');
+        return;
+      }
+
+      // Проверяем правило совпадений между Мужем и Женой
+      const cat = BANK_CATALOGS[bankId].categories.find(c => c.code === code);
+      if (!cat) return;
+
+      const analysis = analyzeFamilyState();
+      const spouseKey = owner === 'husband' ? 'wife' : 'husband';
+      const spouseNorms = owner === 'husband' ? analysis.wifeManualNorms : analysis.husbandManualNorms;
+      const myNorms = owner === 'husband' ? analysis.husbandManualNorms : analysis.wifeManualNorms;
+
+      const isAlreadyWithSpouse = spouseNorms.has(cat.normKey);
+      const isAlreadyInMyOverlap = analysis.overlappingNorms.has(cat.normKey);
+
+      if (isAlreadyWithSpouse && !isAlreadyInMyOverlap) {
+        const maxAllowed = strictUniqueMode ? 0 : MAX_ALLOWED_OVERLAPS;
+        if (analysis.overlapCount >= maxAllowed) {
+          triggerShake(elementToShake);
+          if (strictUniqueMode) {
+            showToast(`Включён режим «Только уникальные»! Рубрика «${NORM_GROUPS[cat.normKey]?.label || cat.name}» уже есть у супруга(и).`, '🔒');
+          } else {
+            showToast(`Достигнут лимит в 4 совпадения! Остальные категории должны быть уникальными.`, '🚫');
+          }
+          return;
+        }
+      }
+
+      // Предупреждение при дубле внутри одного человека (разрешаем с подсказкой или предупреждаем)
+      if (myNorms.has(cat.normKey)) {
+        showToast(`Подсказка: рубрика «${NORM_GROUPS[cat.normKey]?.label || cat.name}» уже выбрана в другом вашем банке.`, '💡');
+      }
+
+      currentList.push(code);
+      state[owner][bankId] = currentList;
+      saveState();
+      renderAll();
+    }
+
+    function triggerShake(el) {
+      if (!el) return;
+      el.classList.remove('animate-shake');
+      void el.offsetWidth; // перезапуск анимации
+      el.classList.add('animate-shake');
+    }
+
+    function toggleStrictUniqueMode(checked) {
+      const analysis = analyzeFamilyState();
+      if (checked && analysis.overlapCount > 0) {
+        showToast(`Сейчас выбрано ${analysis.overlapCount} совпадений. Новые совпадения заблокированы!`, '🔒');
+      } else if (checked) {
+        showToast('Режим строгой уникальности включён (0 совпадений)', '🛡️');
+      } else {
+        showToast('Разрешено до 4 совпадений между мужем и женой', '✅');
+      }
+      strictUniqueMode = checked;
+      try {
+        localStorage.setItem(STRICT_MODE_KEY, String(checked));
+      } catch (e) {}
+      renderAll();
+    }
+
+    // =========================================================================
+    // 5. DRAG & DROP ОБРАБОТЧИКИ
+    // =========================================================================
+    function handleDragStart(event, owner, bankId, code) {
+      draggedItem = { owner, bankId, code };
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', JSON.stringify(draggedItem));
+      event.currentTarget.classList.add('dragging');
+    }
+
+    function handleDragEnd(event) {
+      event.currentTarget.classList.remove('dragging');
+      document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('drag-over'));
+      draggedItem = null;
+    }
+
+    function handleDragOver(event, owner, bankId) {
+      if (!draggedItem || draggedItem.owner !== owner || draggedItem.bankId !== bankId) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      event.currentTarget.classList.add('drag-over');
+    }
+
+    function handleDragLeave(event) {
+      event.currentTarget.classList.remove('drag-over');
+    }
+
+    function handleDrop(event, owner, bankId, action) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('drag-over');
+      if (!draggedItem || draggedItem.owner !== owner || draggedItem.bankId !== bankId) return;
+
+      const isSelected = (state[owner][bankId] || []).includes(draggedItem.code);
+      if (action === 'activate' && !isSelected) {
+        toggleCategory(owner, bankId, draggedItem.code, event.currentTarget);
+      } else if (action === 'deactivate' && isSelected) {
+        toggleCategory(owner, bankId, draggedItem.code);
+      }
+    }
+
+    // =========================================================================
+    // 6. РЕНДЕРИНГ ВСЕГО ИНТЕРФЕЙСА
+    // =========================================================================
+    function renderAll() {
+      const analysis = analyzeFamilyState();
+      updateTopCounters(analysis);
+      renderFamilySummaryTable(analysis);
+      renderPortfolioColumn('husband', analysis);
+      renderPortfolioColumn('wife', analysis);
+      renderFamilyCalculator(analysis);
+    }
+
+    function updateTopCounters(analysis) {
+      const hCount = Object.values(state.husband).reduce((acc, a) => acc + a.length, 0);
+      const wCount = Object.values(state.wife).reduce((acc, a) => acc + a.length, 0);
+      const total = hCount + wCount;
+
+      document.getElementById('husband-slots-badge').textContent = `${hCount}/10`;
+      document.getElementById('wife-slots-badge').textContent = `${wCount}/8`;
+      document.getElementById('total-slots-badge').textContent = `${total}/18`;
+
+      document.getElementById('mob-husband-count').textContent = `${hCount}/10`;
+      document.getElementById('mob-wife-count').textContent = `${wCount}/8`;
+      document.getElementById('col-husband-counter').textContent = `${hCount} / 10`;
+      document.getElementById('col-wife-counter').textContent = `${wCount} / 8`;
+
+      const overlapValEl = document.getElementById('overlap-count-val');
+      const overlapBoxEl = document.getElementById('overlap-counter-box');
+      const overlapIconEl = document.getElementById('overlap-counter-icon');
+
+      overlapValEl.textContent = analysis.overlapCount;
+
+      if (analysis.overlapCount >= MAX_ALLOWED_OVERLAPS) {
+        overlapBoxEl.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors bg-amber-100 border-amber-300 text-amber-900';
+        overlapIconEl.textContent = '⚠️';
+      } else if (analysis.overlapCount > 0) {
+        overlapBoxEl.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors bg-sky-50 border-sky-200 text-sky-800';
+        overlapIconEl.textContent = '🔄';
+      } else {
+        overlapBoxEl.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors bg-emerald-50 border-emerald-200 text-emerald-800';
+        overlapIconEl.textContent = '🛡️';
+      }
+    }
+
+    function renderFamilySummaryTable(analysis) {
+      const tbody = document.getElementById('family-summary-tbody');
+      const dupWarn = document.getElementById('internal-dup-warning');
+      const dupText = document.getElementById('internal-dup-text');
+
+      if (analysis.internalDuplicates.length > 0) {
+        dupWarn.classList.remove('hidden');
+        dupText.innerHTML = analysis.internalDuplicates
+          .map(d => `У <strong>${d.ownerLabel === 'Муж' ? 'Мужа' : 'Жены'}</strong> рубрика «${d.label}» выбрана сразу в двух банках.`)
+          .join(' ');
+      } else {
+        dupWarn.classList.add('hidden');
+      }
+
+      if (analysis.summaryRows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-8 px-5 text-center text-slate-400 text-sm">
+              Слоты пока пусты. Выберите категории в портфеле Мужа или Жены ниже.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = analysis.summaryRows.map(row => {
+        const { best, entries, isSharedBetweenSpouses } = row;
+        const bankCatalog = BANK_CATALOGS[best.bankId];
+
+        // Бейдж владельца карты
+        let ownerBadgeHtml = '';
+        if (isSharedBetweenSpouses) {
+          const second = entries.find(e => e.owner !== best.owner);
+          ownerBadgeHtml = `
+            <div class="flex flex-col gap-1">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 w-fit">
+                👨👩 Оба (совпадение)
+              </span>
+              <span class="text-[11px] text-slate-500">
+                Лучше: ${best.owner === 'husband' ? 'Муж' : 'Жена'} (${best.rate}%), также у ${second.owner === 'husband' ? 'Мужа' : 'Жены'} (${second.rate}%)
+              </span>
+            </div>
+          `;
+        } else if (best.owner === 'husband') {
+          ownerBadgeHtml = `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+              👨 Карта Мужа
+            </span>
+          `;
+        } else {
+          ownerBadgeHtml = `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+              👩 Карта Жены
+            </span>
+          `;
+        }
+
+        // Режим справа
+        let modeHtml = '';
+        if (best.isAuto) {
+          modeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">⚡ Авто (зарплатная)</span>`;
+        } else if (isSharedBetweenSpouses) {
+          modeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Двойной лимит</span>`;
+        } else {
+          modeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">Уникальный слот</span>`;
+        }
+
+        return `
+          <tr class="${isSharedBetweenSpouses ? 'bg-amber-50/30 hover:bg-amber-50/60' : 'hover:bg-slate-50/80'} transition-colors">
+            <td class="py-3 px-5 font-semibold text-slate-800">
+              ${row.displayName}
+            </td>
+            <td class="py-3 px-4">
+              ${ownerBadgeHtml}
+            </td>
+            <td class="py-3 px-4">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${bankCatalog.theme.pillBg}">
+                ${best.bankName}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-center">
+              <span class="font-black text-base ${best.rate >= 10 ? 'text-emerald-600' : 'text-slate-900'}">
+                ${best.rate}%
+              </span>
+            </td>
+            <td class="py-3 px-5 text-right">
+              ${modeHtml}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderPortfolioColumn(owner, analysis) {
+      const container = document.getElementById(`banks-container-${owner}`);
+      const ownerConfig = OWNERS_CONFIG[owner];
+      const spouseNorms = owner === 'husband' ? analysis.wifeManualNorms : analysis.husbandManualNorms;
+      const spouseLabel = owner === 'husband' ? 'жены' : 'мужа';
+      const maxAllowed = strictUniqueMode ? 0 : MAX_ALLOWED_OVERLAPS;
+
+      container.innerHTML = Object.keys(BANK_CATALOGS).map(bankId => {
+        const catalog = BANK_CATALOGS[bankId];
+        const bankCfg = ownerConfig.banks[bankId];
+        const selectedCodes = state[owner][bankId] || [];
+        const isFull = selectedCodes.length >= bankCfg.limit;
+        const headerBg = owner === 'husband' ? catalog.theme.headerHusband : catalog.theme.headerWife;
+
+        // Активные слоты (чипы)
+        const slotsHtml = [];
+        for (let i = 0; i < bankCfg.limit; i++) {
+          const code = selectedCodes[i];
+          if (code) {
+            const cat = catalog.categories.find(c => c.code === code);
+            const isOverlap = cat && analysis.overlappingNorms.has(cat.normKey);
+            slotsHtml.push(`
+              <div
+                draggable="true"
+                ondragstart="handleDragStart(event, '${owner}', '${bankId}', '${cat.code}')"
+                ondragend="handleDragEnd(event)"
+                onclick="toggleCategory('${owner}', '${bankId}', '${cat.code}', this)"
+                title="Нажмите, чтобы освободить слот"
+                class="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition shadow-2xs ${
+                  isOverlap
+                    ? 'bg-amber-50 border-amber-300 text-amber-900'
+                    : `${catalog.theme.accentBg} ${catalog.theme.accentBorder} ${catalog.theme.accentText}`
+                }"
+              >
+                <span class="truncate flex items-center gap-1.5">
+                  <span class="font-black">${cat.rate}%</span>
+                  <span class="truncate">${cat.name}</span>
+                  ${isOverlap ? '<span title="Совпадает с картой супруга(и)">🔄</span>' : ''}
+                </span>
+                <span class="text-slate-400 group-hover:text-rose-600 font-bold text-sm leading-none shrink-0">×</span>
+              </div>
+            `);
+          } else {
+            slotsHtml.push(`
+              <div class="flex items-center justify-center px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 text-[11px] text-slate-400 select-none">
+                + Пустой слот #${i + 1}
+              </div>
+            `);
+          }
+        }
+
+        // Авто-категории (только для БЦК Мужа)
+        const autoHtml = bankCfg.autoCategories.length > 0
+          ? `
+            <div class="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-1.5">
+                ⚡ Зарплатные авто-бонусы (не занимают слоты):
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${bankCfg.autoCategories.map(ac => `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-white text-emerald-800 border border-emerald-200">
+                    <strong class="text-emerald-600">${ac.rate}%</strong> ${ac.name}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          `
+          : '';
+
+        // Список категорий банка
+        const listHtml = catalog.categories.map(cat => {
+          const isChecked = selectedCodes.includes(cat.code);
+          const hasSpouseThis = spouseNorms.has(cat.normKey);
+          const isAlreadyOverlap = analysis.overlappingNorms.has(cat.normKey);
+
+          // Блокируется ли из-за лимита совпадений (4/4) или строгого режима (0)
+          const blockedByOverlapLimit = !isChecked && hasSpouseThis && !isAlreadyOverlap && (analysis.overlapCount >= maxAllowed);
+          // Блокируется ли из-за заполненности слотов банка
+          const blockedByBankFull = !isChecked && isFull;
+
+          const isVisuallyDisabled = blockedByOverlapLimit || blockedByBankFull;
+
+          // Бейдж статуса относительно супруга
+          let spouseTagHtml = '';
+          if (hasSpouseThis) {
+            if (isChecked) {
+              spouseTagHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">🔄 Совпадение</span>`;
+            } else if (blockedByOverlapLimit) {
+              spouseTagHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-600 shrink-0" title="Лимит 4 совпадения исчерпан">🔒 Есть у ${spouseLabel}</span>`;
+            } else {
+              spouseTagHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 shrink-0">Есть у ${spouseLabel}</span>`;
+            }
+          }
+
+          return `
+            <div
+              draggable="true"
+              ondragstart="handleDragStart(event, '${owner}', '${bankId}', '${cat.code}')"
+              ondragend="handleDragEnd(event)"
+              onclick="toggleCategory('${owner}', '${bankId}', '${cat.code}', this)"
+              class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition select-none ${
+                isChecked
+                  ? (hasSpouseThis ? 'bg-amber-50/70 border-amber-300 cursor-pointer' : `${catalog.theme.accentBg} ${catalog.theme.accentBorder} cursor-pointer`)
+                  : isVisuallyDisabled
+                    ? 'bg-slate-50/80 border-slate-100 opacity-55 cursor-not-allowed'
+                    : 'bg-white border-slate-200/80 hover:border-slate-300 hover:bg-slate-50 cursor-pointer'
+              }"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-4 h-4 rounded flex items-center justify-center border shrink-0 transition ${
+                  isChecked
+                    ? `${catalog.theme.checkBg} border-transparent text-white`
+                    : 'border-slate-300 bg-white'
+                }">
+                  ${isChecked ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                </div>
+                <span class="text-xs font-medium text-slate-800 truncate" title="${cat.name}">
+                  ${cat.name}
+                </span>
+                ${spouseTagHtml}
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="px-2 py-0.5 rounded-md text-xs font-extrabold ${
+                  cat.rate >= 10
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : cat.rate >= 5
+                      ? 'bg-slate-100 text-slate-800'
+                      : 'bg-slate-50 text-slate-600'
+                }">
+                  ${cat.rate}%
+                </span>
+                <span class="text-slate-300 text-xs cursor-grab hidden sm:inline">⋮⋮</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="${headerBg} text-white px-4 py-3.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-base font-extrabold truncate">${catalog.name}</h3>
+                <p class="text-[11px] text-white/80 truncate">${bankCfg.subtitle}</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/25 text-xs font-extrabold shrink-0">
+                ${selectedCodes.length} / ${bankCfg.limit}
+              </span>
+            </div>
+
+            ${autoHtml}
+
+            <!-- Зона активных слотов -->
+            <div
+              ondragover="handleDragOver(event, '${owner}', '${bankId}')"
+              ondragleave="handleDragLeave(event)"
+              ondrop="handleDrop(event, '${owner}', '${bankId}', 'activate')"
+              class="drop-zone px-4 py-3 bg-slate-50/70 border-b border-slate-200/80 transition-all"
+            >
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${slotsHtml.join('')}
+              </div>
+            </div>
+
+            <!-- Список категорий -->
+            <div
+              ondragover="handleDragOver(event, '${owner}', '${bankId}')"
+              ondragleave="handleDragLeave(event)"
+              ondrop="handleDrop(event, '${owner}', '${bankId}', 'deactivate')"
+              class="drop-zone p-3.5 space-y-1.5 max-h-64 overflow-y-auto custom-scrollbar"
+            >
+              ${listHtml}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. СЕМЕЙНЫЙ КАЛЬКУЛЯТОР ВЫГОДЫ
+    // =========================================================================
+    function renderFamilyCalculator(analysis) {
+      const container = document.getElementById('family-calc-inputs');
+
+      const items = analysis.summaryRows.map(r => ({
+        key: r.normKey,
+        label: r.displayName,
+        rate: r.best.rate,
+        owner: r.best.owner,
+        bankId: r.best.bankId,
+        bankName: r.best.bankName
+      }));
+
+      items.push({
+        key: 'other_base',
+        label: 'Все остальные покупки (база)',
+        rate: 2,
+        owner: 'husband',
+        bankId: 'alatau',
+        bankName: 'Alatau Premium'
+      });
+
+      container.innerHTML = items.map(item => {
+        const val = spends[item.key] !== undefined ? spends[item.key] : 0;
+        const ownerIcon = item.owner === 'husband' ? '👨' : '👩';
+        return `
+          <div class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-slate-800 truncate" title="${item.label}">
+                ${item.label}
+              </div>
+              <div class="text-[11px] text-slate-500">
+                ${ownerIcon} ${item.bankName} • <strong class="text-emerald-700">${item.rate}%</strong>
+              </div>
+            </div>
+            <div class="relative w-24 sm:w-28 shrink-0">
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value="${val}"
+                oninput="onSpendChange('${item.key}', this.value)"
+                class="w-full text-right pr-5 pl-2 py-1 text-xs font-bold text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">₸</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      recalculateFamilyTotals(items);
+    }
+
+    function onSpendChange(key, rawVal) {
+      spends[key] = Math.max(0, parseInt(rawVal, 10) || 0);
+      saveSpends();
+
+      const analysis = analyzeFamilyState();
+      const items = analysis.summaryRows.map(r => ({
+        key: r.normKey,
+        rate: r.best.rate,
+        owner: r.best.owner,
+        bankId: r.best.bankId
+      }));
+      items.push({
+        key: 'other_base',
+        rate: 2,
+        owner: 'husband',
+        bankId: 'alatau'
+      });
+
+      recalculateFamilyTotals(items);
+    }
+
+    function recalculateFamilyTotals(items) {
+      let totalSpend = 0;
+      let husbandAlatauBonus = 0;
+      let husbandOtherBonus = 0;
+      let wifeBonus = 0;
+
+      items.forEach(item => {
+        const amount = spends[item.key] || 0;
+        totalSpend += amount;
+        const bonus = (amount * item.rate) / 100;
+
+        if (item.owner === 'husband') {
+          if (item.bankId === 'alatau') {
+            husbandAlatauBonus += bonus;
+          } else {
+            husbandOtherBonus += bonus;
+          }
+        } else {
+          wifeBonus += bonus;
+        }
+      });
+
+      const capNote = document.getElementById('calc-cap-note');
+      if (husbandAlatauBonus > 40000) {
+        husbandAlatauBonus = 40000;
+        capNote.classList.remove('hidden');
+      } else {
+        capNote.classList.add('hidden');
+      }
+
+      const hTotal = Math.round(husbandAlatauBonus + husbandOtherBonus);
+      const wTotal = Math.round(wifeBonus);
+      const grandTotal = hTotal + wTotal;
+
+      document.getElementById('calc-total-spend').textContent = `${totalSpend.toLocaleString('ru-RU')} ₸`;
+      document.getElementById('calc-husband-bonus').textContent = `👨 ${hTotal.toLocaleString('ru-RU')} ₸`;
+      document.getElementById('calc-wife-bonus').textContent = `👩 ${wTotal.toLocaleString('ru-RU')} ₸`;
+      document.getElementById('calc-total-cashback').textContent = `+${grandTotal.toLocaleString('ru-RU')} ₸`;
+    }
+
+    // =========================================================================
+    // 8. ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК НА МОБИЛЬНЫХ, ПРЕСЕТЫ И КОПИРОВАНИЕ
+    // =========================================================================
+    function switchMobileTab(tab) {
+      activeMobileTab = tab;
+      const colH = document.getElementById('column-husband');
+      const colW = document.getElementById('column-wife');
+      const btnH = document.getElementById('mobile-tab-husband');
+      const btnW = document.getElementById('mobile-tab-wife');
+
+      if (tab === 'husband') {
+        colH.classList.remove('hidden');
+        colW.classList.add('hidden');
+        btnH.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-white text-indigo-700 shadow-xs cursor-pointer';
+        btnW.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition text-slate-600 cursor-pointer';
+      } else {
+        colH.classList.add('hidden');
+        colW.classList.remove('hidden');
+        btnW.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-white text-rose-700 shadow-xs cursor-pointer';
+        btnH.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition text-slate-600 cursor-pointer';
+      }
+    }
+
+    function applyOptimalFamilyPreset() {
+      state = JSON.parse(JSON.stringify(OPTIMAL_FAMILY_PRESET));
+      saveState();
+      renderAll();
+      showToast('Загружен оптимальный семейный набор: 18 уникальных рубрик (0 совпадений)!', '✨');
+    }
+
+    function clearAllFamilySelections() {
+      state = {
+        husband: { alatau: [], bcc: [], forte: [], bereke: [] },
+        wife: { alatau: [], bcc: [], forte: [], bereke: [] }
+      };
+      saveState();
+      renderAll();
+      showToast('Все 18 слотов семьи очищены', '🗑️');
+    }
+
+    function resetSpendsToDefault() {
+      initDefaultSpends();
+      saveSpends();
+      renderAll();
+      showToast('Суммы расходов сброшены к базовым', '🔄');
+    }
+
+    function copyFamilyCheatSheet() {
+      const analysis = analyzeFamilyState();
+      const lines = [
+        '👨‍👩‍👧 СЕМЕЙНАЯ ШПАРГАЛКА ПО КЭШБЭКУ (МУЖ + ЖЕНА)',
+        '=================================================='
+      ];
+
+      analysis.summaryRows.forEach(r => {
+        const who = r.isSharedBetweenSpouses
+          ? `👨👩 ОБА (лучше ${r.best.owner === 'husband' ? 'Муж' : 'Жена'})`
+          : (r.best.owner === 'husband' ? '👨 Карта Мужа' : '👩 Карта Жены');
+        const autoTag = r.best.isAuto ? ' [Авто]' : '';
+        lines.push(`• ${r.displayName} → ${who}: ${r.best.bankName} (${r.best.rate}%)${autoTag}`);
+      });
+
+      lines.push('');
+      lines.push('⭐ ВСЕ ОСТАЛЬНЫЕ ПОКУПКИ → 👨 Карта Мужа: Alatau City Bank Premium (2% на всё)');
+      lines.push('💸 ПЕРЕВОДЫ / ТОЛЬКО KASPI QR → Kaspi Gold (0,25%)');
+      lines.push('');
+      lines.push(`📊 Использовано слотов: Муж (${Object.values(state.husband).reduce((a, b) => a + b.length, 0)}/10) + Жена (${Object.values(state.wife).reduce((a, b) => a + b.length, 0)}/8) • Совпадений: ${analysis.overlapCount}/4`);
+
+      const text = lines.join('\n');
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        showToast('Семейная шпаргалка скопирована в буфер обмена!', '📋');
+      } catch (e) {
+        showToast('Не удалось скопировать текст', '❌');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimeout = null;
+    function showToast(msg, icon = '✓') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3400);
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
